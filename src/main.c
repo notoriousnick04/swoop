@@ -77,15 +77,10 @@ int main(int argc, char **argv)
 
     /* Keep diagnostics on the console's disk so they can be pulled over FTP. */
     mkdir(DATA_DIR, 0777);
-    {
-        int log_fd = open(DATA_DIR "/swoop.log",
-                          O_WRONLY | O_CREAT | O_APPEND, 0777);
-        if (log_fd >= 0) {
-            dup2(log_fd, 1);
-            close(log_fd);
-            setvbuf(stdout, NULL, _IONBF, 0);
-        }
-    }
+    if (!freopen(DATA_DIR "/swoop.log", "a", stdout))
+        freopen("/dev/klog", "a", stdout);
+    setvbuf(stdout, NULL, _IONBF, 0);
+    printf("swoop %s boot\n", APP_VERSION);
 
     /* Force-load freetype or linked NIDs crash at startup. */
     if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_FREETYPE_OL) < 0) {

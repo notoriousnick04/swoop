@@ -5,7 +5,7 @@ TITLE_ID    := BREW00101
 CONTENT_ID  := IV0000-BREW00101_00-SWOOP00000000000
 
 # Libraries linked into the ELF.
-LIBS        := -lc -lkernel -lSDL2 -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lSceFreeType
+LIBS        := -lc -lkernel -lSDL2 -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lSceFreeType -lSceNet -lSceSsl -lSceHttp
 
 # Asset and module directories.
 ASSETS      := $(wildcard assets/**/*)

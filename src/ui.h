@@ -5,7 +5,7 @@
 
 typedef enum { SCREEN_MAIN, SCREEN_SETTINGS } Screen;
 
-int ui_init(SDL_Renderer *renderer);
+int ui_init(SDL_Surface *target);
 void ui_quit(void);
 void ui_draw_text(int x, int y, int size, SDL_Color color, const char *text);
 

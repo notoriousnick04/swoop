@@ -103,7 +103,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    if (ui_init(renderer) != 0)
+    if (ui_init(surface) != 0)
         printf("warning: text rendering unavailable\n");
 
     update_state_init(&s_update);

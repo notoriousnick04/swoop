@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <ft2build.h>
@@ -15,7 +16,7 @@ typedef struct {
     int in_use;
     int size;
     unsigned char ch;
-    SDL_Texture *texture;
+    unsigned char *bitmap;
     int w;
     int h;
     int advance;
@@ -23,23 +24,27 @@ typedef struct {
     int bearing_y;
 } GlyphCacheEntry;
 
-static SDL_Renderer *s_renderer;
+static SDL_Surface *s_target;
 static FT_Library s_library;
 static FT_Face s_face;
 static int s_ready;
 static GlyphCacheEntry s_cache[GLYPH_CACHE_MAX];
 
-int ui_init(SDL_Renderer *renderer)
+int ui_init(SDL_Surface *target)
 {
-    s_renderer = renderer;
+    int err;
 
-    if (FT_Init_FreeType(&s_library) != 0) {
-        printf("ui: FT_Init_FreeType failed\n");
+    s_target = target;
+
+    err = FT_Init_FreeType(&s_library);
+    if (err != 0) {
+        printf("ui: FT_Init_FreeType failed (%d)\n", err);
         return -1;
     }
 
-    if (FT_New_Face(s_library, FONT_PATH, 0, &s_face) != 0) {
-        printf("ui: cannot load font %s\n", FONT_PATH);
+    err = FT_New_Face(s_library, FONT_PATH, 0, &s_face);
+    if (err != 0) {
+        printf("ui: cannot load font %s (%d)\n", FONT_PATH, err);
         s_face = NULL;
         return -1;
     }
@@ -53,13 +58,10 @@ void ui_quit(void)
     int i;
 
     for (i = 0; i < GLYPH_CACHE_MAX; i++) {
-        if (s_cache[i].in_use && s_cache[i].texture)
-            SDL_DestroyTexture(s_cache[i].texture);
+        free(s_cache[i].bitmap);
         memset(&s_cache[i], 0, sizeof(s_cache[i]));
     }
 
-    /* Freetype teardown is left to process exit: the PS4 freetype exports
-     * only the functions the toolchain sample uses. */
     s_face = NULL;
     s_library = NULL;
     s_ready = 0;
@@ -70,10 +72,6 @@ static GlyphCacheEntry *glyph_get(int size, unsigned char ch)
     int i;
     int free_slot = -1;
     FT_GlyphSlot slot;
-    SDL_Surface *surface;
-    SDL_Texture *texture;
-    Uint32 *pixels;
-    int x, y;
 
     for (i = 0; i < GLYPH_CACHE_MAX; i++) {
         if (s_cache[i].in_use && s_cache[i].size == size && s_cache[i].ch == ch)
@@ -93,40 +91,24 @@ static GlyphCacheEntry *glyph_get(int size, unsigned char ch)
         return NULL;
 
     slot = s_face->glyph;
-    texture = NULL;
-
-    if (slot->bitmap.width > 0 && slot->bitmap.rows > 0) {
-        surface = SDL_CreateRGBSurfaceWithFormat(0, slot->bitmap.width,
-                                                slot->bitmap.rows, 32,
-                                                SDL_PIXELFORMAT_ARGB8888);
-        if (!surface)
-            return NULL;
-
-        pixels = (Uint32 *)surface->pixels;
-        for (y = 0; y < (int)slot->bitmap.rows; y++) {
-            for (x = 0; x < (int)slot->bitmap.width; x++) {
-                unsigned char alpha = slot->bitmap.buffer[y * slot->bitmap.width + x];
-                pixels[y * surface->pitch / 4 + x] =
-                    ((Uint32)alpha << 24) | 0x00FFFFFF;
-            }
-        }
-
-        texture = SDL_CreateTextureFromSurface(s_renderer, surface);
-        SDL_FreeSurface(surface);
-        if (!texture)
-            return NULL;
-        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-    }
-
     s_cache[free_slot].in_use = 1;
     s_cache[free_slot].size = size;
     s_cache[free_slot].ch = ch;
-    s_cache[free_slot].texture = texture;
     s_cache[free_slot].w = slot->bitmap.width;
     s_cache[free_slot].h = slot->bitmap.rows;
     s_cache[free_slot].advance = slot->advance.x >> 6;
     s_cache[free_slot].bearing_x = slot->bitmap_left;
     s_cache[free_slot].bearing_y = slot->bitmap_top;
+
+    if (slot->bitmap.width > 0 && slot->bitmap.rows > 0) {
+        size_t bytes = (size_t)slot->bitmap.width * slot->bitmap.rows;
+        s_cache[free_slot].bitmap = malloc(bytes);
+        if (!s_cache[free_slot].bitmap) {
+            memset(&s_cache[free_slot], 0, sizeof(s_cache[free_slot]));
+            return NULL;
+        }
+        memcpy(s_cache[free_slot].bitmap, slot->bitmap.buffer, bytes);
+    }
 
     return &s_cache[free_slot];
 }
@@ -144,25 +126,67 @@ static int text_width(const char *text, int size)
     return width;
 }
 
-void ui_draw_text(int x, int y, int size, SDL_Color color, const char *text)
+static void fill_rect(int x, int y, int w, int h, SDL_Color color)
 {
+    Uint32 *pixels = (Uint32 *)s_target->pixels;
+    int pitch = s_target->pitch / 4;
+    Uint32 value = SDL_MapRGBA(s_target->format, color.r, color.g, color.b,
+                               color.a);
+    int px;
+    int py;
+
+    for (py = y; py < y + h; py++) {
+        if (py < 0 || py >= s_target->h)
+            continue;
+        for (px = x; px < x + w; px++) {
+            if (px < 0 || px >= s_target->w)
+                continue;
+            pixels[py * pitch + px] = value;
+        }
+    }
+}
+
+/* y is the top of the text box; the baseline sits `size` below it. */
+void ui_draw_text(int x, int y, int size, SDL_Color color, const char *text){
     int pen_x = x;
+    Uint32 *pixels = (Uint32 *)s_target->pixels;
+    int pitch = s_target->pitch / 4;
 
     while (*text) {
         GlyphCacheEntry *g = glyph_get(size, (unsigned char)*text);
+        int gx;
+        int gy;
 
-        if (g && g->texture) {
-            SDL_Rect dst;
-            dst.x = pen_x + g->bearing_x;
-            dst.y = y + (size - g->bearing_y);
-            dst.w = g->w;
-            dst.h = g->h;
-            SDL_SetTextureColorMod(g->texture, color.r, color.g, color.b);
-            SDL_SetTextureAlphaMod(g->texture, color.a);
-            SDL_RenderCopy(s_renderer, g->texture, NULL, &dst);
+        if (!g) {
+            text++;
+            continue;
         }
-        if (g)
-            pen_x += g->advance;
+
+        for (gy = 0; gy < g->h; gy++) {
+            for (gx = 0; gx < g->w; gx++) {
+                int alpha = g->bitmap[gy * g->w + gx];
+                int px = pen_x + g->bearing_x + gx;
+                int py = y + size - g->bearing_y + gy;
+                Uint8 dr, dg, db, da;
+                Uint32 dst;
+
+                if (alpha == 0)
+                    continue;
+                if (px < 0 || py < 0 || px >= s_target->w || py >= s_target->h)
+                    continue;
+
+                dst = pixels[py * pitch + px];
+                SDL_GetRGBA(dst, s_target->format, &dr, &dg, &db, &da);
+                dr = (Uint8)((color.r * alpha + dr * (255 - alpha)) / 255);
+                dg = (Uint8)((color.g * alpha + dg * (255 - alpha)) / 255);
+                db = (Uint8)((color.b * alpha + db * (255 - alpha)) / 255);
+
+                pixels[py * pitch + px] =
+                    SDL_MapRGBA(s_target->format, dr, dg, db, 255);
+            }
+        }
+
+        pen_x += g->advance;
         text++;
     }
 }
@@ -176,9 +200,9 @@ void ui_draw_main(void)
     int title_w = text_width(APP_TITLE, title_size);
     int sub_w = text_width("Coming soon", sub_size);
 
-    ui_draw_text((SCREEN_WIDTH - title_w) / 2, SCREEN_HEIGHT / 2 - 120,
+    ui_draw_text((SCREEN_WIDTH - title_w) / 2, SCREEN_HEIGHT / 2 - 170,
                  title_size, white, APP_TITLE);
-    ui_draw_text((SCREEN_WIDTH - sub_w) / 2, SCREEN_HEIGHT / 2,
+    ui_draw_text((SCREEN_WIDTH - sub_w) / 2, SCREEN_HEIGHT / 2 - 30,
                  sub_size, grey, "Coming soon");
 }
 
@@ -224,6 +248,7 @@ void ui_draw_settings(void)
     static const SDL_Color white = {255, 255, 255, 255};
     static const SDL_Color grey = {170, 180, 200, 255};
     static const SDL_Color accent = {90, 170, 255, 255};
+    static const SDL_Color highlight = {40, 70, 120, 255};
     char version_line[64];
     int title_size = 64;
     int item_size = 36;
@@ -232,18 +257,14 @@ void ui_draw_settings(void)
 
     snprintf(version_line, sizeof(version_line), "%s %s", APP_TITLE, APP_VERSION);
 
-    ui_draw_text((SCREEN_WIDTH - title_w) / 2, 160, title_size, white, "Settings");
-    ui_draw_text(160, 280, 24, grey, version_line);
+    ui_draw_text((SCREEN_WIDTH - title_w) / 2, 120, title_size, white, "Settings");
+    ui_draw_text(160, 260, 24, grey, version_line);
 
-    if (s_selected_row == 0) {
-        SDL_Rect highlight;
-        highlight.x = 150;
-        highlight.y = row_y - 10;
-        highlight.w = text_width("Update", item_size) + 40;
-        highlight.h = item_size + 20;
-        SDL_SetRenderDrawColor(s_renderer, 40, 70, 120, 255);
-        SDL_RenderFillRect(s_renderer, &highlight);
-    }
+    if (s_selected_row == 0)
+        fill_rect(150, row_y - 10,
+                  text_width("Update", item_size) + 40, item_size + 20,
+                  highlight);
+
     ui_draw_text(170, row_y, item_size,
                  s_selected_row == 0 ? accent : white, "Update");
     ui_draw_text(170, row_y + 70, 24, grey, s_update_status);

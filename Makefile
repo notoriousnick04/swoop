@@ -1,6 +1,6 @@
 # Package metadata.
 TITLE       := Swoop
-VERSION     := 0.1.0
+VERSION     := $(shell sed -n 's/#define APP_VERSION "\(.*\)"/\1/p' src/config.h)
 TITLE_ID    := BREW00101
 CONTENT_ID  := IV0000-BREW00101_00-SWOOP00000000000
 

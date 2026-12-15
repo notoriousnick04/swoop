@@ -3,12 +3,14 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "bgft.h"
 #include "config.h"
 #include "net.h"
 #include "update.h"
 #include "version.h"
 
 #define STATE_FILE DATA_DIR "/update.state"
+#define PKG_DIR "/data/pkg"
 #define URL_MAX 512
 
 static void trim(char *s)
@@ -101,8 +103,34 @@ int update_check(UpdateState *st)
     return 0;
 }
 
-const char *update_status_text(const UpdateState *st)
+int update_install(UpdateState *st)
 {
+    char path[64];
+    int ret;
+
+    st->status = UPDATE_REGISTERING;
+
+    mkdir(PKG_DIR, 0777);
+    snprintf(path, sizeof(path), "%s/%s", PKG_DIR, UPDATE_ASSET_PKG);
+
+    if (http_download_file(st->pkg_url, path) != 0) {
+        st->status = UPDATE_ERROR;
+        st->error_code = -5;
+        return -1;
+    }
+
+    ret = bgft_install_pkg(path);
+    if (ret < 0) {
+        st->status = UPDATE_ERROR;
+        st->error_code = ret;
+        return -1;
+    }
+
+    st->status = UPDATE_REGISTERED;
+    return 0;
+}
+
+const char *update_status_text(const UpdateState *st){
     static char buf[160];
 
     switch (st->status) {

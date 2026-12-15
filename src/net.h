@@ -15,4 +15,7 @@ int http_get_text(const char *url, char *buf, size_t cap, size_t *len);
 int http_probe(const char *url, char *final_url, size_t cap,
                uint64_t *content_len);
 
+/* GET url and stream the body into path. 0 on success. */
+int http_download_file(const char *url, const char *path);
+
 #endif

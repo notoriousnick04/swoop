@@ -212,6 +212,70 @@ done:
     return ret;
 }
 
+int http_download_file(const char *url, const char *path)
+{
+    int tpl = -1;
+    int conn = -1;
+    int req = -1;
+    int32_t status = 0;
+    FILE *out = NULL;
+    char chunk[64 * 1024];
+    uint64_t total = 0;
+    int ret = -1;
+
+    if (!s_initialized || !url || !path)
+        return -1;
+
+    printf("net: download %s -> %s\n", url, path);
+
+    if (request_open(url, &tpl, &conn, &req) != 0)
+        return -1;
+
+    {
+        int err = sceHttpSendRequest(req, NULL, 0);
+        if (err < 0) {
+            printf("net: download send failed 0x%08X\n", err);
+            goto done;
+        }
+    }
+    if (sceHttpGetStatusCode(req, &status) < 0 || status != 200) {
+        printf("net: download HTTP %d\n", (int)status);
+        goto done;
+    }
+
+    out = fopen(path, "wb");
+    if (!out) {
+        printf("net: cannot open %s for writing\n", path);
+        goto done;
+    }
+
+    for (;;) {
+        int read = sceHttpReadData(req, chunk, sizeof(chunk));
+        if (read < 0) {
+            printf("net: download read failed 0x%08X after %llu bytes\n",
+                   read, (unsigned long long)total);
+            goto done;
+        }
+        if (read == 0)
+            break;
+        if (fwrite(chunk, 1, (size_t)read, out) != (size_t)read) {
+            printf("net: download write failed after %llu bytes\n",
+                   (unsigned long long)total);
+            goto done;
+        }
+        total += (uint64_t)read;
+    }
+
+    printf("net: downloaded %llu bytes\n", (unsigned long long)total);
+    ret = 0;
+
+done:
+    if (out)
+        fclose(out);
+    request_close(tpl, conn, req);
+    return ret;
+}
+
 static const char *find_header(const char *headers, const char *name)
 {
     size_t name_len = strlen(name);

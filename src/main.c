@@ -47,13 +47,13 @@ static void handle_button(int button)
         if (ui_screen() != SCREEN_SETTINGS)
             break;
         if (s_update.status == UPDATE_AVAILABLE) {
-            ui_set_update_status("Registering update...");
-            if (bgft_register(s_update.pkg_url, s_update.pkg_size) >= 0) {
+            ui_set_update_status("Downloading update...");
+            if (update_install(&s_update) == 0) {
                 update_state_save(s_update.latest_version);
-                ui_set_update_status("Update registered. Swoop will close.");
+                ui_set_update_status("Update started. Swoop will close.");
                 s_quit_at = SDL_GetTicks() + 3000;
             } else {
-                ui_set_update_status("Error registering update");
+                ui_set_update_status(update_status_text(&s_update));
             }
         } else {
             update_check(&s_update);
@@ -151,7 +151,6 @@ int main(int argc, char **argv)
             running = 0;
     }
 
-    bgft_shutdown();
     net_shutdown();
     ui_quit();
     SDL_DestroyRenderer(renderer);

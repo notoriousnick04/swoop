@@ -28,6 +28,10 @@ void update_state_init(UpdateState *st);
  * negative on failure (st->status and st->error_code describe it). */
 int update_check(UpdateState *st);
 
+/* Downloads the release PKG to /data/pkg and asks the app installer to
+ * install it. 0 on success. */
+int update_install(UpdateState *st);
+
 /* One-line description of the current status for the settings screen. */
 const char *update_status_text(const UpdateState *st);
 

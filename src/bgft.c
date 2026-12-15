@@ -10,7 +10,7 @@
 #include "bgft.h"
 #include "config.h"
 
-#define BGFT_HEAP_SIZE (64 * 1024)
+#define BGFT_HEAP_SIZE (1024 * 1024)
 
 static void *s_heap;
 static int s_initialized;
@@ -32,7 +32,9 @@ int bgft_init(void)
     s_heap = malloc(BGFT_HEAP_SIZE);
     if (!s_heap)
         return -1;
+    memset(s_heap, 0, BGFT_HEAP_SIZE);
 
+    memset(&params, 0, sizeof(params));
     params.heap = s_heap;
     params.heapSize = BGFT_HEAP_SIZE;
 

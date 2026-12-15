@@ -11,6 +11,7 @@
 #include "update.h"
 
 static UpdateState s_update;
+static Uint32 s_quit_at;
 
 enum PadButton {
     PAD_BUTTON_CROSS = 0,
@@ -46,6 +47,8 @@ static void handle_button(int button)
             ui_set_update_status("Downloading update...");
             update_install(&s_update);
             ui_set_update_status(update_status_text(&s_update));
+            if (s_update.status == UPDATE_REGISTERED)
+                s_quit_at = SDL_GetTicks() + 3000;
         } else {
             update_check(&s_update);
             ui_set_update_status(update_status_text(&s_update));
@@ -132,8 +135,12 @@ int main(int argc, char **argv)
             ui_draw_settings();
         SDL_UpdateWindowSurface(window);
         SDL_Delay(16);
+
+        if (s_quit_at && SDL_TICKS_PASSED(SDL_GetTicks(), s_quit_at))
+            running = 0;
     }
 
+    bgft_shutdown();
     net_shutdown();
     ui_quit();
     SDL_DestroyRenderer(renderer);

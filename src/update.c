@@ -3,8 +3,8 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "bgft.h"
 #include "config.h"
-#include "installer.h"
 #include "log.h"
 #include "net.h"
 #include "update.h"
@@ -107,11 +107,19 @@ int update_check(UpdateState *st)
 int update_install(UpdateState *st)
 {
     char path[64];
+    int ret;
 
     st->status = UPDATE_REGISTERING;
 
-    log_printf("update: install %s (%llu bytes)\n", st->pkg_url,
-               (unsigned long long)st->pkg_size);
+    log_printf("update: registering %s\n", st->pkg_url);
+    ret = bgft_register(st->pkg_url, st->pkg_size);
+    if (ret >= 0) {
+        log_printf("update: bgft task started\n");
+        st->status = UPDATE_REGISTERED;
+        return 0;
+    }
+
+    log_printf("update: bgft failed 0x%08X, staging the pkg instead\n", ret);
 
     mkdir(PKG_DIR, 0777);
     snprintf(path, sizeof(path), "%s/%s", PKG_DIR, UPDATE_ASSET_PKG);
@@ -124,17 +132,7 @@ int update_install(UpdateState *st)
     }
 
     log_printf("update: pkg ready at %s\n", path);
-
-    {
-        int ret = installer_install_pkg(path);
-        if (ret < 0) {
-            st->status = UPDATE_ERROR;
-            st->error_code = ret;
-            return -1;
-        }
-    }
-
-    st->status = UPDATE_REGISTERED;
+    st->status = UPDATE_READY;
     return 0;
 }
 
@@ -155,6 +153,8 @@ const char *update_status_text(const UpdateState *st){
     case UPDATE_REGISTERING:
         return "Registering update...";
     case UPDATE_REGISTERED:
+        return "Update started. Swoop will close.";
+    case UPDATE_READY:
         return "Ready: install it from Package Installer (Hdd)";
     case UPDATE_ERROR:
         snprintf(buf, sizeof(buf), "Error 0x%08X", st->error_code);

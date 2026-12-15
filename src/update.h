@@ -11,6 +11,7 @@ typedef enum {
     UPDATE_AVAILABLE,
     UPDATE_REGISTERING,
     UPDATE_REGISTERED,
+    UPDATE_READY,
     UPDATE_ERROR
 } UpdateStatus;
 

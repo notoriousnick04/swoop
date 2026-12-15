@@ -4,6 +4,7 @@
 #include <SDL2/SDL.h>
 #include <orbis/Sysmodule.h>
 
+#include "bgft.h"
 #include "config.h"
 #include "log.h"
 #include "net.h"

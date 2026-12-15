@@ -78,7 +78,7 @@ Thin `libSceHttp`/`libSceSsl` wrapper following the OpenOrbis `net_http` sample 
 
 ### Release pipeline
 
-`scripts/release.sh <version>`: bump version -> build PKG -> `gh release create v<version> --attach app.pkg --attach version.txt`.
+Fully automatic (at the owner's request, no local scripts): every push to `main` runs `.github/workflows/release.yml`, which installs the toolchain, builds the PKG with an auto-bumped version (`0.1.<run_number>`, written into `src/config.h`), and publishes a GitHub release with `app.pkg` and `version.txt`.
 
 ### Layout
 

@@ -12,6 +12,9 @@
 #include "net.h"
 
 #define NET_POOL_SIZE (4 * 1024)
+/* GitHub's certificate chain needs more than the 128 KiB SDK default. */
+#define SSL_POOL_SIZE (512 * 1024)
+#define HTTP_POOL_SIZE (256 * 1024)
 #define HTTP_USER_AGENT "Mozilla/5.0 (PLAYSTATION 4; 1.00)"
 #define MAX_REDIRECTS 5
 
@@ -66,13 +69,13 @@ int net_init(void)
         return -1;
     }
 
-    s_ssl_ctx_id = sceSslInit(SSL_POOLSIZE);
+    s_ssl_ctx_id = sceSslInit(SSL_POOL_SIZE);
     if (s_ssl_ctx_id < 0) {
         printf("net: sceSslInit failed\n");
         return -1;
     }
 
-    s_http_ctx_id = sceHttpInit(s_net_mem_id, s_ssl_ctx_id, LIBHTTP_POOLSIZE);
+    s_http_ctx_id = sceHttpInit(s_net_mem_id, s_ssl_ctx_id, HTTP_POOL_SIZE);
     if (s_http_ctx_id < 0) {
         printf("net: sceHttpInit failed\n");
         return -1;

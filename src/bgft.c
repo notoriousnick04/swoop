@@ -12,6 +12,12 @@
 
 #define BGFT_HEAP_SIZE (1024 * 1024)
 
+/* The OpenOrbis header only declares the Int (internal) variants, but the
+ * stub library also exports the public ones that regular apps use. */
+int32_t sceBgftServiceInit(OrbisBgftInitParams *params);
+int32_t sceBgftServiceDownloadRegisterTask(OrbisBgftDownloadParam *params,
+                                           OrbisBgftTaskId *taskId);
+
 static void *s_heap;
 static int s_initialized;
 
@@ -38,7 +44,11 @@ int bgft_init(void)
     params.heap = s_heap;
     params.heapSize = BGFT_HEAP_SIZE;
 
-    ret = sceBgftServiceIntInit(&params);
+    ret = sceBgftServiceInit(&params);
+    if (ret < 0) {
+        printf("bgft: public init failed 0x%08X, trying internal\n", ret);
+        ret = sceBgftServiceIntInit(&params);
+    }
     if (ret < 0) {
         printf("bgft: init failed 0x%08X\n", ret);
         free(s_heap);
@@ -93,7 +103,11 @@ int bgft_register(const char *content_url, uint64_t pkg_size)
     params.packageSubType = "";
     params.packageSize = (uint32_t)pkg_size;
 
-    ret = sceBgftServiceIntDownloadRegisterTask(&params, &task_id);
+    ret = sceBgftServiceDownloadRegisterTask(&params, &task_id);
+    if (ret < 0) {
+        printf("bgft: public register failed 0x%08X, trying internal\n", ret);
+        ret = sceBgftServiceIntDownloadRegisterTask(&params, &task_id);
+    }
     if (ret < 0) {
         printf("bgft: register failed 0x%08X\n", ret);
         return ret;

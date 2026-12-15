@@ -3,7 +3,6 @@
 #include <string.h>
 #include <sys/stat.h>
 
-#include "bgft.h"
 #include "config.h"
 #include "log.h"
 #include "net.h"
@@ -107,7 +106,6 @@ int update_check(UpdateState *st)
 int update_install(UpdateState *st)
 {
     char path[64];
-    int ret;
 
     st->status = UPDATE_REGISTERING;
 
@@ -124,14 +122,7 @@ int update_install(UpdateState *st)
         return -1;
     }
 
-    log_printf("update: download done, calling the app installer\n");
-    ret = bgft_install_pkg(path);
-    if (ret < 0) {
-        st->status = UPDATE_ERROR;
-        st->error_code = ret;
-        return -1;
-    }
-
+    log_printf("update: pkg ready at %s\n", path);
     st->status = UPDATE_REGISTERED;
     return 0;
 }
@@ -153,7 +144,7 @@ const char *update_status_text(const UpdateState *st){
     case UPDATE_REGISTERING:
         return "Registering update...";
     case UPDATE_REGISTERED:
-        return "Update registered";
+        return "Ready: install it from Package Installer (Hdd)";
     case UPDATE_ERROR:
         snprintf(buf, sizeof(buf), "Error 0x%08X", st->error_code);
         return buf;

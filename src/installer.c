@@ -3,6 +3,7 @@
 #include <stdbool.h>
 
 #include <orbis/AppInstUtil.h>
+#include <orbis/Sysmodule.h>
 
 #include "installer.h"
 #include "log.h"
@@ -15,6 +16,9 @@ int installer_install_pkg(const char *pkg_path)
     int32_t is_app = 0;
     int32_t slot = -1;
     int32_t ret;
+
+    ret = sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_APP_INST_UTIL);
+    log_printf("installer: load module 0x%08X\n", ret);
 
     ret = sceAppInstUtilInitialize();
     log_printf("installer: init 0x%08X\n", ret);

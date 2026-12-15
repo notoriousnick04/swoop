@@ -8,7 +8,7 @@ CONTENT_ID  := IV0000-BREW00101_00-SWOOP00000000000
 LIBS        := -lc -lkernel -lSDL2 -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lSceFreeType -lSceNet -lSceSsl -lSceHttp -lSceBgft
 
 # Asset and module directories.
-ASSETS      := $(wildcard assets/**/*)
+ASSETS      := $(shell find assets -type f 2>/dev/null)
 LIBMODULES  := $(wildcard sce_module/*)
 
 # Root vars

@@ -13,6 +13,7 @@ Screen ui_screen(void);
 void ui_set_screen(Screen screen);
 void ui_settings_move(int delta);
 int ui_settings_selected_row(void);
+void ui_set_update_status(const char *text);
 
 void ui_draw_main(void);
 void ui_draw_settings(void);

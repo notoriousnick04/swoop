@@ -186,6 +186,12 @@ void ui_draw_main(void)
 
 static Screen s_screen = SCREEN_MAIN;
 static int s_selected_row;
+static char s_update_status[160] = "Press X to check for updates";
+
+void ui_set_update_status(const char *text)
+{
+    snprintf(s_update_status, sizeof(s_update_status), "%s", text);
+}
 
 Screen ui_screen(void)
 {
@@ -240,4 +246,5 @@ void ui_draw_settings(void)
     }
     ui_draw_text(170, row_y, item_size,
                  s_selected_row == 0 ? accent : white, "Update");
+    ui_draw_text(170, row_y + 70, 24, grey, s_update_status);
 }

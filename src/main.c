@@ -5,6 +5,9 @@
 
 #include "config.h"
 #include "ui.h"
+#include "update.h"
+
+static UpdateState s_update;
 
 enum PadButton {
     PAD_BUTTON_CROSS = 0,
@@ -34,7 +37,10 @@ static void handle_button(int button)
             ui_settings_move(1);
         break;
     case PAD_BUTTON_CROSS:
-        /* The Update action is wired in by the update flow task. */
+        if (ui_screen() == SCREEN_SETTINGS) {
+            update_check(&s_update);
+            ui_set_update_status(update_status_text(&s_update));
+        }
         break;
     default:
         break;
@@ -84,6 +90,8 @@ int main(int argc, char **argv)
 
     if (ui_init(renderer) != 0)
         printf("warning: text rendering unavailable\n");
+
+    update_state_init(&s_update);
 
     while (running) {
         SDL_Event event;

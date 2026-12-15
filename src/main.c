@@ -1,5 +1,8 @@
 #include <stdio.h>
 #include <string.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <SDL2/SDL.h>
 #include <orbis/Sysmodule.h>
@@ -71,6 +74,18 @@ int main(int argc, char **argv)
 
     (void)argc;
     (void)argv;
+
+    /* Keep diagnostics on the console's disk so they can be pulled over FTP. */
+    mkdir(DATA_DIR, 0777);
+    {
+        int log_fd = open(DATA_DIR "/swoop.log",
+                          O_WRONLY | O_CREAT | O_APPEND, 0777);
+        if (log_fd >= 0) {
+            dup2(log_fd, 1);
+            close(log_fd);
+            setvbuf(stdout, NULL, _IONBF, 0);
+        }
+    }
 
     /* Force-load freetype or linked NIDs crash at startup. */
     if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_FREETYPE_OL) < 0) {

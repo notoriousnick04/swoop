@@ -1,0 +1,9 @@
+build/
+*.o
+*.elf
+*.oelf
+eboot.bin
+*.pkg
+pkg.gp4
+sce_sys/param.sfo
+version.txt

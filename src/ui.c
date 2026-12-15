@@ -181,3 +181,63 @@ void ui_draw_main(void)
     ui_draw_text((SCREEN_WIDTH - sub_w) / 2, SCREEN_HEIGHT / 2,
                  sub_size, grey, "Coming soon");
 }
+
+#define SETTINGS_ROW_COUNT 1
+
+static Screen s_screen = SCREEN_MAIN;
+static int s_selected_row;
+
+Screen ui_screen(void)
+{
+    return s_screen;
+}
+
+void ui_set_screen(Screen screen)
+{
+    s_screen = screen;
+    if (screen == SCREEN_SETTINGS)
+        s_selected_row = 0;
+}
+
+void ui_settings_move(int delta)
+{
+    s_selected_row += delta;
+    if (s_selected_row < 0)
+        s_selected_row = SETTINGS_ROW_COUNT - 1;
+    if (s_selected_row >= SETTINGS_ROW_COUNT)
+        s_selected_row = 0;
+}
+
+int ui_settings_selected_row(void)
+{
+    return s_selected_row;
+}
+
+void ui_draw_settings(void)
+{
+    static const SDL_Color white = {255, 255, 255, 255};
+    static const SDL_Color grey = {170, 180, 200, 255};
+    static const SDL_Color accent = {90, 170, 255, 255};
+    char version_line[64];
+    int title_size = 64;
+    int item_size = 36;
+    int title_w = text_width("Settings", title_size);
+    int row_y = 360;
+
+    snprintf(version_line, sizeof(version_line), "%s %s", APP_TITLE, APP_VERSION);
+
+    ui_draw_text((SCREEN_WIDTH - title_w) / 2, 160, title_size, white, "Settings");
+    ui_draw_text(160, 280, 24, grey, version_line);
+
+    if (s_selected_row == 0) {
+        SDL_Rect highlight;
+        highlight.x = 150;
+        highlight.y = row_y - 10;
+        highlight.w = text_width("Update", item_size) + 40;
+        highlight.h = item_size + 20;
+        SDL_SetRenderDrawColor(s_renderer, 40, 70, 120, 255);
+        SDL_RenderFillRect(s_renderer, &highlight);
+    }
+    ui_draw_text(170, row_y, item_size,
+                 s_selected_row == 0 ? accent : white, "Update");
+}

@@ -1,13 +1,17 @@
 #include <stdio.h>
+#include <string.h>
 
 #include <SDL2/SDL.h>
 #include <orbis/Sysmodule.h>
 
+#include "bgft.h"
 #include "config.h"
+#include "net.h"
 #include "ui.h"
 #include "update.h"
 
 static UpdateState s_update;
+static Uint32 s_quit_at;
 
 enum PadButton {
     PAD_BUTTON_CROSS = 0,
@@ -37,7 +41,18 @@ static void handle_button(int button)
             ui_settings_move(1);
         break;
     case PAD_BUTTON_CROSS:
-        if (ui_screen() == SCREEN_SETTINGS) {
+        if (ui_screen() != SCREEN_SETTINGS)
+            break;
+        if (s_update.status == UPDATE_AVAILABLE) {
+            ui_set_update_status("Registering update...");
+            if (bgft_register(s_update.pkg_url, s_update.pkg_size) >= 0) {
+                update_state_save(s_update.latest_version);
+                ui_set_update_status("Update registered. Swoop will close.");
+                s_quit_at = SDL_GetTicks() + 3000;
+            } else {
+                ui_set_update_status("Error registering update");
+            }
+        } else {
             update_check(&s_update);
             ui_set_update_status(update_status_text(&s_update));
         }
@@ -93,6 +108,16 @@ int main(int argc, char **argv)
 
     update_state_init(&s_update);
 
+    {
+        char pending[32];
+        if (update_state_load(pending, sizeof(pending))) {
+            if (strcmp(pending, APP_VERSION) == 0)
+                update_state_clear();
+            else
+                ui_set_update_status("Last update didn't apply. Reinstall from USB.");
+        }
+    }
+
     while (running) {
         SDL_Event event;
 
@@ -111,8 +136,13 @@ int main(int argc, char **argv)
             ui_draw_settings();
         SDL_RenderPresent(renderer);
         SDL_Delay(16);
+
+        if (s_quit_at && SDL_TICKS_PASSED(SDL_GetTicks(), s_quit_at))
+            running = 0;
     }
 
+    bgft_shutdown();
+    net_shutdown();
     ui_quit();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);

@@ -99,23 +99,30 @@ static int request_open(const char *url, int *tpl_out, int *conn_out,
     int tpl;
     int conn;
     int req;
+    int ret;
 
     tpl = sceHttpCreateTemplate(s_http_ctx_id, HTTP_USER_AGENT,
                                 ORBIS_HTTP_VERSION_1_1, 1);
-    if (tpl < 0)
+    if (tpl < 0) {
+        printf("net: sceHttpCreateTemplate failed 0x%08X\n", tpl);
         return -1;
+    }
 
-    if (sceHttpsSetSslCallback(tpl, (OrbisHttpsCallback)ssl_callback, NULL) < 0)
-        printf("net: sceHttpsSetSslCallback failed\n");
+    ret = sceHttpsSetSslCallback(tpl, (OrbisHttpsCallback)ssl_callback, NULL);
+    if (ret < 0)
+        printf("net: sceHttpsSetSslCallback failed 0x%08X\n", ret);
 
     conn = sceHttpCreateConnectionWithURL(tpl, url, 1);
     if (conn < 0) {
+        printf("net: sceHttpCreateConnectionWithURL failed 0x%08X (%s)\n",
+               conn, url);
         sceHttpDeleteTemplate(tpl);
         return -1;
     }
 
     req = sceHttpCreateRequestWithURL(conn, ORBIS_METHOD_GET, url, 0);
     if (req < 0) {
+        printf("net: sceHttpCreateRequestWithURL failed 0x%08X\n", req);
         sceHttpDeleteConnection(conn);
         sceHttpDeleteTemplate(tpl);
         return -1;
@@ -146,15 +153,23 @@ int http_get_text(const char *url, char *buf, size_t cap, size_t *len)
     size_t total = 0;
     int ret = -1;
 
-    if (!s_initialized || !url || !buf || cap == 0)
+    if (!s_initialized || !url || !buf || cap == 0) {
+        printf("net: get called in a bad state (%d %p %p %u)\n",
+               s_initialized, (void *)url, (void *)buf, (unsigned)cap);
         return -1;
+    }
+
+    printf("net: get %s\n", url);
 
     if (request_open(url, &tpl, &conn, &req) != 0)
         return -1;
 
-    if (sceHttpSendRequest(req, NULL, 0) < 0) {
-        printf("net: send failed for %s\n", url);
-        goto done;
+    {
+        int ret = sceHttpSendRequest(req, NULL, 0);
+        if (ret < 0) {
+            printf("net: send failed for %s: 0x%08X\n", url, ret);
+            goto done;
+        }
     }
     if (sceHttpGetStatusCode(req, &status) < 0) {
         printf("net: status failed for %s\n", url);

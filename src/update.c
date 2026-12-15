@@ -65,6 +65,8 @@ int update_check(UpdateState *st)
 
     latest_urls(version_url, sizeof(version_url), pkg_url, sizeof(pkg_url));
 
+    printf("update: checking %s\n", version_url);
+
     if (http_get_text(version_url, latest, sizeof(latest), &len) != 0 ||
         len == 0) {
         st->status = UPDATE_ERROR;

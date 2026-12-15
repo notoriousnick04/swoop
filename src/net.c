@@ -108,6 +108,10 @@ static int request_open(const char *url, int *tpl_out, int *conn_out,
         return -1;
     }
 
+    /* GitHub's response headers overflow the default buffer
+     * (SCE_HTTP_ERROR_TOO_LARGE_RESPONSE_HEADER otherwise). */
+    sceHttpSetResponseHeaderMaxSize(tpl, 32 * 1024);
+
     ret = sceHttpsSetSslCallback(tpl, (OrbisHttpsCallback)ssl_callback, NULL);
     if (ret < 0)
         printf("net: sceHttpsSetSslCallback failed 0x%08X\n", ret);

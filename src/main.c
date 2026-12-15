@@ -4,6 +4,7 @@
 #include <orbis/Sysmodule.h>
 
 #include "config.h"
+#include "ui.h"
 
 int main(int argc, char **argv)
 {
@@ -43,6 +44,9 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    if (ui_init(renderer) != 0)
+        printf("warning: text rendering unavailable\n");
+
     while (running) {
         SDL_Event event;
 
@@ -53,10 +57,12 @@ int main(int argc, char **argv)
 
         SDL_SetRenderDrawColor(renderer, 16, 24, 48, 255);
         SDL_RenderClear(renderer);
+        ui_draw_main();
         SDL_RenderPresent(renderer);
         SDL_Delay(16);
     }
 
+    ui_quit();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();

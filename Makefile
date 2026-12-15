@@ -75,4 +75,8 @@ sce_sys/param.sfo: Makefile
 clean:
 	rm -rf build app.pkg pkg.gp4 eboot.bin sce_sys/param.sfo $(CONTENT_ID).pkg
 
-.PHONY: all pkg clean
+test-host: tests/test_version.c src/version.c src/version.h
+	cc -Isrc tests/test_version.c src/version.c -o $(INTDIR)/test_version
+	$(INTDIR)/test_version
+
+.PHONY: all pkg clean test-host

@@ -4,6 +4,7 @@
 #include <sys/stat.h>
 
 #include "config.h"
+#include "installer.h"
 #include "log.h"
 #include "net.h"
 #include "update.h"
@@ -123,6 +124,16 @@ int update_install(UpdateState *st)
     }
 
     log_printf("update: pkg ready at %s\n", path);
+
+    {
+        int ret = installer_install_pkg(path);
+        if (ret < 0) {
+            st->status = UPDATE_ERROR;
+            st->error_code = ret;
+            return -1;
+        }
+    }
+
     st->status = UPDATE_REGISTERED;
     return 0;
 }

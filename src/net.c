@@ -9,6 +9,7 @@
 #include <orbis/Ssl.h>
 #include <orbis/Sysmodule.h>
 
+#include "log.h"
 #include "net.h"
 
 #define NET_POOL_SIZE (4 * 1024)
@@ -44,40 +45,40 @@ int net_init(void)
 
     ret = sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET);
     if (ret < 0) {
-        printf("net: cannot load NET module 0x%08X\n", ret);
+        log_printf("net: cannot load NET module 0x%08X\n", ret);
         return -1;
     }
     ret = sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_HTTP);
     if (ret < 0) {
-        printf("net: cannot load HTTP module 0x%08X\n", ret);
+        log_printf("net: cannot load HTTP module 0x%08X\n", ret);
         return -1;
     }
     ret = sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SSL);
     if (ret < 0) {
-        printf("net: cannot load SSL module 0x%08X\n", ret);
+        log_printf("net: cannot load SSL module 0x%08X\n", ret);
         return -1;
     }
 
     if (sceNetInit() < 0) {
-        printf("net: sceNetInit failed\n");
+        log_printf("net: sceNetInit failed\n");
         return -1;
     }
 
     s_net_mem_id = sceNetPoolCreate("swoop", NET_POOL_SIZE, 0);
     if (s_net_mem_id < 0) {
-        printf("net: sceNetPoolCreate failed\n");
+        log_printf("net: sceNetPoolCreate failed\n");
         return -1;
     }
 
     s_ssl_ctx_id = sceSslInit(SSL_POOL_SIZE);
     if (s_ssl_ctx_id < 0) {
-        printf("net: sceSslInit failed\n");
+        log_printf("net: sceSslInit failed\n");
         return -1;
     }
 
     s_http_ctx_id = sceHttpInit(s_net_mem_id, s_ssl_ctx_id, HTTP_POOL_SIZE);
     if (s_http_ctx_id < 0) {
-        printf("net: sceHttpInit failed\n");
+        log_printf("net: sceHttpInit failed\n");
         return -1;
     }
 
@@ -107,7 +108,7 @@ static int request_open(const char *url, int *tpl_out, int *conn_out,
     tpl = sceHttpCreateTemplate(s_http_ctx_id, HTTP_USER_AGENT,
                                 ORBIS_HTTP_VERSION_1_1, 1);
     if (tpl < 0) {
-        printf("net: sceHttpCreateTemplate failed 0x%08X\n", tpl);
+        log_printf("net: sceHttpCreateTemplate failed 0x%08X\n", tpl);
         return -1;
     }
 
@@ -117,11 +118,11 @@ static int request_open(const char *url, int *tpl_out, int *conn_out,
 
     ret = sceHttpsSetSslCallback(tpl, (OrbisHttpsCallback)ssl_callback, NULL);
     if (ret < 0)
-        printf("net: sceHttpsSetSslCallback failed 0x%08X\n", ret);
+        log_printf("net: sceHttpsSetSslCallback failed 0x%08X\n", ret);
 
     conn = sceHttpCreateConnectionWithURL(tpl, url, 1);
     if (conn < 0) {
-        printf("net: sceHttpCreateConnectionWithURL failed 0x%08X (%s)\n",
+        log_printf("net: sceHttpCreateConnectionWithURL failed 0x%08X (%s)\n",
                conn, url);
         sceHttpDeleteTemplate(tpl);
         return -1;
@@ -129,7 +130,7 @@ static int request_open(const char *url, int *tpl_out, int *conn_out,
 
     req = sceHttpCreateRequestWithURL(conn, ORBIS_METHOD_GET, url, 0);
     if (req < 0) {
-        printf("net: sceHttpCreateRequestWithURL failed 0x%08X\n", req);
+        log_printf("net: sceHttpCreateRequestWithURL failed 0x%08X\n", req);
         sceHttpDeleteConnection(conn);
         sceHttpDeleteTemplate(tpl);
         return -1;
@@ -161,12 +162,12 @@ int http_get_text(const char *url, char *buf, size_t cap, size_t *len)
     int ret = -1;
 
     if (!s_initialized || !url || !buf || cap == 0) {
-        printf("net: get called in a bad state (%d %p %p %u)\n",
+        log_printf("net: get called in a bad state (%d %p %p %u)\n",
                s_initialized, (void *)url, (void *)buf, (unsigned)cap);
         return -1;
     }
 
-    printf("net: get %s\n", url);
+    log_printf("net: get %s\n", url);
 
     if (request_open(url, &tpl, &conn, &req) != 0)
         return -1;
@@ -174,16 +175,16 @@ int http_get_text(const char *url, char *buf, size_t cap, size_t *len)
     {
         int ret = sceHttpSendRequest(req, NULL, 0);
         if (ret < 0) {
-            printf("net: send failed for %s: 0x%08X\n", url, ret);
+            log_printf("net: send failed for %s: 0x%08X\n", url, ret);
             goto done;
         }
     }
     if (sceHttpGetStatusCode(req, &status) < 0) {
-        printf("net: status failed for %s\n", url);
+        log_printf("net: status failed for %s\n", url);
         goto done;
     }
     if (status != 200) {
-        printf("net: HTTP %d for %s\n", (int)status, url);
+        log_printf("net: HTTP %d for %s\n", (int)status, url);
         goto done;
     }
 
@@ -194,7 +195,7 @@ int http_get_text(const char *url, char *buf, size_t cap, size_t *len)
         read = sceHttpReadData(req, buf + total,
                                (uint32_t)(cap - 1 - total));
         if (read < 0) {
-            printf("net: read failed for %s\n", url);
+            log_printf("net: read failed for %s\n", url);
             goto done;
         }
         if (read == 0)
@@ -219,14 +220,14 @@ int http_download_file(const char *url, const char *path)
     int req = -1;
     int32_t status = 0;
     FILE *out = NULL;
-    char chunk[64 * 1024];
+    static char chunk[64 * 1024];
     uint64_t total = 0;
     int ret = -1;
 
     if (!s_initialized || !url || !path)
         return -1;
 
-    printf("net: download %s -> %s\n", url, path);
+    log_printf("net: download %s -> %s\n", url, path);
 
     if (request_open(url, &tpl, &conn, &req) != 0)
         return -1;
@@ -234,39 +235,42 @@ int http_download_file(const char *url, const char *path)
     {
         int err = sceHttpSendRequest(req, NULL, 0);
         if (err < 0) {
-            printf("net: download send failed 0x%08X\n", err);
+            log_printf("net: download send failed 0x%08X\n", err);
             goto done;
         }
     }
     if (sceHttpGetStatusCode(req, &status) < 0 || status != 200) {
-        printf("net: download HTTP %d\n", (int)status);
+        log_printf("net: download HTTP %d\n", (int)status);
         goto done;
     }
 
     out = fopen(path, "wb");
     if (!out) {
-        printf("net: cannot open %s for writing\n", path);
+        log_printf("net: cannot open %s for writing\n", path);
         goto done;
     }
 
     for (;;) {
         int read = sceHttpReadData(req, chunk, sizeof(chunk));
         if (read < 0) {
-            printf("net: download read failed 0x%08X after %llu bytes\n",
-                   read, (unsigned long long)total);
+            log_printf("net: download read failed 0x%08X after %llu bytes\n",
+                       read, (unsigned long long)total);
             goto done;
         }
         if (read == 0)
             break;
         if (fwrite(chunk, 1, (size_t)read, out) != (size_t)read) {
-            printf("net: download write failed after %llu bytes\n",
-                   (unsigned long long)total);
+            log_printf("net: download write failed after %llu bytes\n",
+                       (unsigned long long)total);
             goto done;
         }
         total += (uint64_t)read;
+        if (total % (1024 * 1024) < (uint64_t)read)
+            log_printf("net: downloaded %llu bytes\n",
+                       (unsigned long long)total);
     }
 
-    printf("net: downloaded %llu bytes\n", (unsigned long long)total);
+    log_printf("net: downloaded %llu bytes\n", (unsigned long long)total);
     ret = 0;
 
 done:
@@ -320,11 +324,11 @@ static int probe_once(const char *url, char *final_url, size_t cap,
     sceHttpAddRequestHeader(req, "Range", "bytes=0-0", 0);
 
     if (sceHttpSendRequest(req, NULL, 0) < 0) {
-        printf("net: probe send failed for %s\n", url);
+        log_printf("net: probe send failed for %s\n", url);
         goto done;
     }
     if (sceHttpGetStatusCode(req, &status) < 0) {
-        printf("net: probe status failed for %s\n", url);
+        log_printf("net: probe status failed for %s\n", url);
         goto done;
     }
 
@@ -367,7 +371,7 @@ static int probe_once(const char *url, char *final_url, size_t cap,
         final_url[i] = '\0';
         ret = 0;
     } else {
-        printf("net: probe HTTP %d for %s\n", (int)status, url);
+        log_printf("net: probe HTTP %d for %s\n", (int)status, url);
     }
 
 done:

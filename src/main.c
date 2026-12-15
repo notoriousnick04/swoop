@@ -1,14 +1,11 @@
 #include <stdio.h>
 #include <string.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 #include <SDL2/SDL.h>
 #include <orbis/Sysmodule.h>
 
-#include "bgft.h"
 #include "config.h"
+#include "log.h"
 #include "net.h"
 #include "ui.h"
 #include "update.h"
@@ -75,12 +72,7 @@ int main(int argc, char **argv)
     (void)argc;
     (void)argv;
 
-    /* Keep diagnostics on the console's disk so they can be pulled over FTP. */
-    mkdir(DATA_DIR, 0777);
-    if (!freopen(DATA_DIR "/swoop.log", "a", stdout))
-        freopen("/dev/klog", "a", stdout);
-    setvbuf(stdout, NULL, _IONBF, 0);
-    printf("swoop %s boot\n", APP_VERSION);
+    log_init();
 
     /* Force-load freetype or linked NIDs crash at startup. */
     if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_FREETYPE_OL) < 0) {

@@ -5,6 +5,7 @@
 
 #include "bgft.h"
 #include "config.h"
+#include "log.h"
 #include "net.h"
 #include "update.h"
 #include "version.h"
@@ -67,7 +68,7 @@ int update_check(UpdateState *st)
 
     latest_urls(version_url, sizeof(version_url), pkg_url, sizeof(pkg_url));
 
-    printf("update: checking %s\n", version_url);
+    log_printf("update: checking %s\n", version_url);
 
     if (http_get_text(version_url, latest, sizeof(latest), &len) != 0 ||
         len == 0) {
@@ -110,15 +111,20 @@ int update_install(UpdateState *st)
 
     st->status = UPDATE_REGISTERING;
 
+    log_printf("update: install %s (%llu bytes)\n", st->pkg_url,
+               (unsigned long long)st->pkg_size);
+
     mkdir(PKG_DIR, 0777);
     snprintf(path, sizeof(path), "%s/%s", PKG_DIR, UPDATE_ASSET_PKG);
 
     if (http_download_file(st->pkg_url, path) != 0) {
+        log_printf("update: download failed\n");
         st->status = UPDATE_ERROR;
         st->error_code = -5;
         return -1;
     }
 
+    log_printf("update: download done, calling the app installer\n");
     ret = bgft_install_pkg(path);
     if (ret < 0) {
         st->status = UPDATE_ERROR;

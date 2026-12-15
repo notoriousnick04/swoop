@@ -134,7 +134,7 @@ int main(int argc, char **argv)
             ui_draw_main();
         else
             ui_draw_settings();
-        SDL_RenderPresent(renderer);
+        SDL_UpdateWindowSurface(window);
         SDL_Delay(16);
 
         if (s_quit_at && SDL_TICKS_PASSED(SDL_GetTicks(), s_quit_at))
